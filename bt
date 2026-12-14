@@ -1,0 +1,119 @@
+Bt3 Babk.sol
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract Bank {
+
+    mapping(address => uint) public balanceOf;
+
+    // Deposit money
+    function deposit() public payable {
+        require(msg.value > 0, "Amount must be greater than zero");
+
+        balanceOf[msg.sender] += msg.value;
+    }
+
+    // Withdraw money
+    function withdraw(uint amount) public {
+        require(amount > 0, "Amount must be greater than zero");
+        require(amount <= balanceOf[msg.sender], "Insufficient balance");
+
+        // Update balance before transferring money
+        balanceOf[msg.sender] -= amount;
+
+        payable(msg.sender).transfer(amount);
+    }
+
+    // Show customer balance
+    function showBalance() public view returns (uint) {
+        return balanceOf[msg.sender];
+    }
+}
+
+Bt2 student.sol
+
+
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract StudentData {
+
+    // Structure to store student details
+    struct Student {
+        uint rollNo;
+        string name;
+        uint age;
+        string course;
+    }
+
+    // Dynamic array to store students
+    Student[] public students;
+
+    // Add student details
+    function addStudent(
+        uint _rollNo,
+        string memory _name,
+        uint _age,
+        string memory _course
+    ) public {
+        students.push(Student(
+            _rollNo,
+            _name,
+            _age,
+            _course
+        ));
+    }
+
+    // Display student details
+    function getStudent(uint index)
+        public
+        view
+        returns (uint, string memory, uint, string memory)
+    {
+        require(index < students.length, "Invalid student index");
+
+        Student memory s = students[index];
+
+        return (s.rollNo, s.name, s.age, s.course);
+    }
+
+    // Display total number of students
+    function getStudentCount() public view returns (uint) {
+        return students.length;
+    }
+
+    // Update student details
+    function updateStudent(
+        uint index,
+        uint _rollNo,
+        string memory _name,
+        uint _age,
+        string memory _course
+    ) public {
+        require(index < students.length, "Invalid student index");
+
+        students[index] = Student(
+            _rollNo,
+            _name,
+            _age,
+            _course
+        );
+    }
+
+    // Delete student details
+    function deleteStudent(uint index) public {
+        require(index < students.length, "Invalid student index");
+
+        delete students[index];
+    }
+
+    // Fallback function
+    fallback() external payable {
+    }
+
+    // Receive Ether directly
+    receive() external payable {
+    }
+}
+
+
