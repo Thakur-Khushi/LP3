@@ -1,0 +1,170 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+
+from sklearn.model_selection import train_test_split
+from sklearn.linear_model import LinearRegression
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+
+# Load dataset
+df = pd.read_csv("uber.csv")
+
+print(df.head())
+print(df.shape)
+print(df.info())
+print(df.describe())
+
+# Data preprocessing
+# Remove unnecessary columns
+df.drop(columns=['Unnamed: 0', 'key'], errors='ignore', inplace=True)
+
+# Remove missing and duplicate values
+df.dropna(inplace=True)
+df.drop_duplicates(inplace=True)
+
+# Convert datetime
+df['pickup_datetime'] = pd.to_datetime(
+    df['pickup_datetime'], utc=True
+)
+
+# Extract date and time
+df['hour'] = df['pickup_datetime'].dt.hour
+df['day'] = df['pickup_datetime'].dt.day
+df['month'] = df['pickup_datetime'].dt.month
+df['year'] = df['pickup_datetime'].dt.year
+
+# Remove datetime column
+df.drop('pickup_datetime', axis=1, inplace=True)
+
+print(df.head())
+
+# Calculate distance
+
+def haversine(lat1, lon1, lat2, lon2):
+
+    lat1, lon1, lat2, lon2 = map(
+        np.radians, [lat1, lon1, lat2, lon2]
+    )
+
+    a = np.sin((lat2-lat1)/2)**2 + np.cos(lat1)*np.cos(lat2)*np.sin((lon2-lon1)/2)**2
+
+    return 6371 * 2 * np.arcsin(np.sqrt(a))
+
+
+df['distance'] = haversine(
+    df['pickup_latitude'],
+    df['pickup_longitude'],
+    df['dropoff_latitude'],
+    df['dropoff_longitude']
+)
+
+# Remove invalid trips (0 or wrong coordinates, bad passenger count)
+df = df[(df['distance'] > 0.1) & (df['distance'] < 100)]
+df = df[(df['passenger_count'] >= 1) & (df['passenger_count'] <= 6)]
+
+print(df.head())
+
+# Identify and remove outliers
+sns.boxplot(x=df['fare_amount'])
+plt.title("Outlier Detection")
+plt.show()
+
+Q1 = df['fare_amount'].quantile(0.25)
+Q3 = df['fare_amount'].quantile(0.75)
+
+IQR = Q3 - Q1
+
+lower = Q1 - 1.5 * IQR
+upper = Q3 + 1.5 * IQR
+
+df = df[
+    (df['fare_amount'] >= lower) &
+    (df['fare_amount'] <= upper)
+]
+
+df = df[df['fare_amount'] > 0]   # a fare cannot be zero or negative
+print("After removing outliers:", df.shape)
+
+# Correlation analysis
+plt.figure(figsize=(10, 7))
+
+sns.heatmap(
+    df.corr(numeric_only=True),
+    annot=True,
+    cmap='coolwarm'
+)
+
+plt.title("Correlation Heatmap")
+plt.show()
+
+# Split dataset
+X = df.drop('fare_amount', axis=1)
+y = df['fare_amount']
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+print(X_train.shape)
+print(X_test.shape) 
+
+# Linear regression
+lr = LinearRegression()
+
+lr.fit(X_train, y_train)
+
+lr_pred = lr.predict(X_test)
+
+print("Linear Regression R2:", r2_score(y_test, lr_pred))
+
+# Random forest
+rf = RandomForestRegressor(
+    n_estimators=100,
+    random_state=42
+)
+
+rf.fit(X_train, y_train)
+
+rf_pred = rf.predict(X_test)
+
+print("Random Forest R2:", r2_score(y_test, rf_pred))
+
+# Evaluate and compare models
+def evaluate(y_test, pred):
+
+    print("R2 Score:", r2_score(y_test, pred))
+    print("RMSE:", np.sqrt(mean_squared_error(y_test, pred)))
+    print("MAE:", mean_absolute_error(y_test, pred))
+
+
+print("Linear Regression Results")
+evaluate(y_test, lr_pred)
+
+print("\nRandom Forest Results")
+evaluate(y_test, rf_pred)
+
+# Compare both models
+results = pd.DataFrame({
+    'Model': ['Linear Regression', 'Random Forest'],
+    'R2 Score': [
+        r2_score(y_test, lr_pred),
+        r2_score(y_test, rf_pred)
+    ],
+    'RMSE': [
+        np.sqrt(mean_squared_error(y_test, lr_pred)),
+        np.sqrt(mean_squared_error(y_test, rf_pred))
+    ]
+})
+
+print(results)
+
+# Actual vs predicted graph
+plt.scatter(y_test, rf_pred, alpha=0.3)
+
+plt.xlabel("Actual Fare")
+plt.ylabel("Predicted Fare")
+
+plt.title("Actual vs Predicted Fare")
+plt.show() 
