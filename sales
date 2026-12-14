@@ -1,0 +1,118 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from sklearn.preprocessing import StandardScaler
+from sklearn.cluster import KMeans, AgglomerativeClustering
+from sklearn.decomposition import PCA
+from sklearn.metrics import silhouette_score, adjusted_rand_score
+
+from scipy.cluster.hierarchy import linkage, dendrogram
+
+# Step 1: Load dataset
+df = pd.read_csv("sales_data_sample.csv", encoding="latin1")
+
+print(df.shape)
+print(df.head())
+
+# Step 2: Select important features
+features = ["QUANTITYORDERED", "PRICEEACH", "SALES", "MSRP"]
+
+data = df[features].dropna().drop_duplicates()
+
+# Step 3: Standardize the data
+scaler = StandardScaler()
+X = scaler.fit_transform(data)
+
+print(X.shape)
+print(data.describe())
+
+# Step 4: Apply Elbow Method
+ks = np.arange(1, 11)
+
+wcss = np.array([
+    KMeans(n_clusters=k, n_init=10, random_state=42).fit(X).inertia_
+    for k in ks
+])
+
+# Find optimal K
+xn = (ks - ks[0]) / (ks[-1] - ks[0])
+yn = (wcss - wcss[-1]) / (wcss[0] - wcss[-1])
+
+best_k = int(ks[np.argmax(1 - xn - yn)])
+
+# Plot Elbow Graph
+plt.plot(ks, wcss, marker="o")
+plt.axvline(best_k, color="red", linestyle="--",
+            label=f"Elbow: k = {best_k}")
+
+plt.xlabel("Number of Clusters (K)")
+plt.ylabel("WCSS")
+plt.title("Elbow Method")
+plt.legend()
+plt.show()
+
+print("Optimal number of clusters:", best_k)
+
+# Step 5: Apply K-Means Clustering
+km = KMeans(n_clusters=best_k, n_init=10, random_state=42)
+
+data["KMeans"] = km.fit_predict(X)
+
+# Display cluster information
+profile = data.groupby("KMeans")[features].mean().round(1)
+profile["orders"] = data["KMeans"].value_counts()
+
+print(profile)
+
+# Step 6: Visualize K-Means Clusters using PCA
+pca = PCA(n_components=2)
+
+P = pca.fit_transform(X)
+C = pca.transform(km.cluster_centers_)
+
+plt.scatter(P[:, 0], P[:, 1],
+            c=data["KMeans"], cmap="viridis", s=8)
+
+plt.scatter(C[:, 0], C[:, 1],
+            c="red", marker="X", s=150, label="Centroids")
+
+plt.xlabel("PC1")
+plt.ylabel("PC2")
+plt.title("K-Means Clusters")
+plt.legend()
+plt.show()
+
+# Step 7: Plot Dendrogram
+plt.figure(figsize=(10, 4))
+
+dendrogram(
+    linkage(X, method="ward"),
+    truncate_mode="lastp",
+    p=30
+)
+
+plt.title("Dendrogram")
+plt.ylabel("Merge Distance")
+plt.show()
+
+# Step 8: Apply Hierarchical Clustering
+hc = AgglomerativeClustering(
+    n_clusters=best_k,
+    linkage="ward"
+)
+
+data["Hierarchical"] = hc.fit_predict(X)
+
+print(data.groupby("Hierarchical")[features].mean().round(1))
+
+# Step 9: Evaluate Both Clustering Algorithms
+print("K-Means Silhouette Score:",
+      round(silhouette_score(X, data["KMeans"]), 4))
+
+print("Hierarchical Silhouette Score:",
+      round(silhouette_score(X, data["Hierarchical"]), 4))
+
+print("Adjusted Rand Score:",
+      round(adjusted_rand_score(
+          data["KMeans"], data["Hierarchical"]), 4))
